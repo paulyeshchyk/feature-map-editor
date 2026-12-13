@@ -1,3 +1,5 @@
+// src/imports/docs-registry/emit-feature- map/feature-map.types.ts
+
 /**
  * Типы для feature-map.
  *

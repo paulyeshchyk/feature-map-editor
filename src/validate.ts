@@ -1,3 +1,5 @@
+// src/validate.ts
+
 import type { ColumnOption, EditorDraft, ValidationIssue } from './protocol';
 
 const SLUG_RE = /^[a-zA-Z0-9_][a-zA-Z0-9_\-/]*$/;

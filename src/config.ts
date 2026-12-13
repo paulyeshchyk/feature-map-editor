@@ -1,3 +1,5 @@
+// src/config.ts
+
 import * as yaml from 'js-yaml';
 import * as fs from 'node:fs';
 import * as path from 'node:path';

@@ -1,3 +1,5 @@
+// src/protocol.ts
+
 import type { FeatureMapConfig } from './imports/docs-registry/emit-feature-map/feature-map.types.js';
 export type { FeatureMapConfig } from './imports/docs-registry/emit-feature-map/feature-map.types.js';
 

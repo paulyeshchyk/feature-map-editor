@@ -37,20 +37,44 @@ export function renderAxes() {
   if (!host) return;
 
   host.innerHTML = '';
-  for (const d of dimNames) {
-    if (d === cfg.rowDimension || d === cfg.columnDimension) continue;
-    const label = document.createElement('label');
+
+  // Исключаем оси, которые уже заняты под Row и Column
+  const availableDims = dimNames.filter(d => d !== cfg.rowDimension && d !== cfg.columnDimension);
+
+  if (availableDims.length === 0) {
+    host.innerHTML = '<span class="muted" style="font-size: 12px;">Нет доступных размерностей для фильтров</span>';
+    return;
+  }
+
+  for (const d of availableDims) {
+    // Используем div вместо label, чтобы избежать наследования стилей .dim-field-row label
+    const item = document.createElement('div');
+    // Задаём минимальную ширину, чтобы колонки были ровными
+    item.style.cssText = 'display: block; align-items: left; gap: 6px; cursor: pointer; min-width: 140px;';
+
     const cb = document.createElement('input');
     cb.type = 'checkbox';
+    cb.style.margin = '0px 12px';
     cb.checked = (cfg.stripDimensions ?? []).includes(d);
-    cb.onchange = () => {
+
+    const span = document.createElement('span');
+    span.textContent = d;
+    span.style.whiteSpace = 'nowrap'; // Запрещаем перенос текста
+
+    item.appendChild(cb);
+    item.appendChild(span);
+
+    // Эмуляция клика по label: при клике на div переключаем чекбокс
+    item.addEventListener('click', (e) => {
+      if (e.target !== cb) {
+        cb.checked = !cb.checked;
+      }
       const set = new Set(cfg.stripDimensions ?? []);
       cb.checked ? set.add(d) : set.delete(d);
       cfg.stripDimensions = Array.from(set);
       renderDimensions();
-    };
-    label.appendChild(cb);
-    label.appendChild(document.createTextNode(' ' + d));
-    host.appendChild(label);
+    });
+
+    host.appendChild(item);
   }
 }

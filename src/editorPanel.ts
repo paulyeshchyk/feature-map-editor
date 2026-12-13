@@ -1,3 +1,5 @@
+// src/editorPanel.ts
+
 import * as yaml from 'js-yaml';
 import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
@@ -5,8 +7,9 @@ import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { discoverProjectRoot, loadAll, resolveProject, saveAll } from './config';
 import type {
-  EditorDraft, EditorState, ExtensionMessage, WebviewMessage
+  EditorDraft, EditorState, ExtensionMessage, LayoutConfig, WebviewMessage
 } from './protocol';
+
 import { validateDraft } from './validate';
 
 type PromptMsg = Extract<WebviewMessage, { type: 'prompt' }>;
@@ -104,7 +107,19 @@ export class EditorPanel {
   private async save(draft: EditorDraft): Promise<void> {
     if (!this.state) return this.post({ type: 'error', message: 'Состояние не загружено' });
 
-    const issues = validateDraft(draft, this.state.columnCatalog);
+    // Safety: не теряем ключи layout, которых нет в webview-драфте
+    // (например, modulesFolder, если UI его не прислал).
+    const draftLayout = (draft.layout ?? {}) as Partial<LayoutConfig>;
+    const mergedLayout: LayoutConfig = {
+      ...this.state.draft.layout,
+      ...draftLayout,
+    };
+    if (draftLayout.modulesFolder === undefined) {
+      mergedLayout.modulesFolder = this.state.draft.layout.modulesFolder;
+    }
+    const safeDraft: EditorDraft = { ...draft, layout: mergedLayout };
+
+    const issues = validateDraft(safeDraft, this.state.columnCatalog);
     const errors = issues.filter(i => i.level === 'error');
     if (errors.length) return this.post({ type: 'saveError', issues });
 
@@ -117,30 +132,27 @@ export class EditorPanel {
         'Дополнить yfm',
         'Только файлы конфигурации'
       );
-
       if (choice === 'Дополнить yfm') {
         writeYfm = true;
       } else if (choice !== 'Только файлы конфигурации') {
-        // Если пользователь нажал Esc или закрыл окно — сообщаем фронтенду
         this.post({ type: 'error', message: 'Сохранение отменено пользователем' });
         return;
       }
     }
 
     try {
-      saveAll(this.state.paths, draft, {
+      saveAll(this.state.paths, safeDraft, {
         config: this.state.unknownConfigKeys,
         layout: this.state.unknownLayoutKeys
       });
 
-      if (writeYfm) {
-        this.updateYfm();
-      }
+      if (writeYfm) this.updateYfm();
 
-      await this.refresh(); // Перечитываем с диска (отправит init)
-
-      // Отправляем подтверждение
-      this.post({ type: 'saved', ok: true, warnings: issues.filter(i => i.level === 'warning').map(i => i.message) });
+      await this.refresh();
+      this.post({
+        type: 'saved', ok: true,
+        warnings: issues.filter(i => i.level === 'warning').map(i => i.message)
+      });
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       this.post({ type: 'error', message: `Ошибка сохранения: ${msg}` });
@@ -254,13 +266,22 @@ export class EditorPanel {
       return fromCatalog;
     }
     const lang = vscode.workspace.getConfiguration('featureMap').get<string>('lang') || 'ru';
-    const modulesFolder = this.state?.draft?.layout?.modulesFolder ?? 'Модули';
     const projectRoot = this.state?.paths.projectRoot ?? '';
 
-    // Поддержка обоих layouts: <root>/docs/... (legacy) и <root>/... (новый)
+    const rawFolder = this.state?.draft?.layout?.modulesFolder;
+
+    // null/undefined/''/'.'  без подпапки, иначе — сегмент пути.
+    const folderSegment = (rawFolder && rawFolder !== '.')
+      ? rawFolder
+      : null;
+
     const candidates = [
-      path.join(projectRoot, 'docs', lang, ...(modulesFolder ? [modulesFolder] : [])),
-      path.join(projectRoot, lang, ...(modulesFolder ? [modulesFolder] : [])),
+      folderSegment
+        ? path.join(projectRoot, 'docs', lang, folderSegment)
+        : path.join(projectRoot, 'docs', lang),
+      folderSegment
+        ? path.join(projectRoot, lang, folderSegment)
+        : path.join(projectRoot, lang),
     ];
     for (const c of candidates) if (fs.existsSync(c)) return c;
     return candidates[0];

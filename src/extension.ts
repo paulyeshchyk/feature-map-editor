@@ -1,3 +1,5 @@
+// src/extension.ts
+
 import * as vscode from 'vscode';
 import { EditorPanel } from './editorPanel';
 

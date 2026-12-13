@@ -9,5 +9,6 @@
   },
   "i18n-ally.localesPaths": [
     "media/locales"
-  ]
+  ],
+  "featureMap.docsProjectRoot": "d:\\projects\\ascon\\GULF_Help\\docs"
 }

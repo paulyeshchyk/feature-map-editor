@@ -1,3 +1,5 @@
+// src/imports/docs-registry/emit-feature-map/feature-map.constants.ts
+
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { FeatureMapConfig } from './feature-map.types.ts';
